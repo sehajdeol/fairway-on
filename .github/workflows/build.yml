@@ -39,12 +39,17 @@ jobs:
           echo "FAIRWAY_KEY_ALIAS=$alias" >> "$GITHUB_ENV"
           echo "FAIRWAY_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
 
+      # Finds the project whether it sits at the top of the repository or in a subfolder.
       - name: Build
-        run: gradle assembleDebug --stacktrace
+        run: |
+          dir=$(dirname "$(find . -name settings.gradle.kts -not -path './.git/*' | head -n1)")
+          echo "Building in $dir"
+          cd "$dir" && gradle assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: fairway-on-apk
+          if-no-files-found: error
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/schemas
+            **/app/build/outputs/apk/debug/app-debug.apk
+            **/app/schemas

@@ -1,0 +1,50 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      # Rebuilds the signing key from the repository secrets so every APK has the same signature.
+      - name: Restore signing key
+        env:
+          KS_B64: ${{ secrets.FAIRWAY_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.FAIRWAY_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::error::Add the FAIRWAY_KEYSTORE_BASE64 and FAIRWAY_KEYSTORE_PASSWORD repository secrets, then re-run."
+            exit 1
+          fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/fairway.p12"
+          alias=$(keytool -list -keystore "$RUNNER_TEMP/fairway.p12" -storetype pkcs12 -storepass "$KS_PASS" \
+            | grep PrivateKeyEntry | head -n1 | cut -d, -f1)
+          if [ -z "$alias" ]; then echo "::error::Could not read the signing key. Check the two secrets."; exit 1; fi
+          echo "FAIRWAY_KEYSTORE=$RUNNER_TEMP/fairway.p12" >> "$GITHUB_ENV"
+          echo "FAIRWAY_KEY_ALIAS=$alias" >> "$GITHUB_ENV"
+          echo "FAIRWAY_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: gradle assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fairway-on-apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/schemas

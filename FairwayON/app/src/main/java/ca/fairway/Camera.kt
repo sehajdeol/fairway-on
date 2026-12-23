@@ -20,6 +20,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -96,10 +98,10 @@ fun videoCapture(fps60: Boolean): VideoCapture<Recorder> =
         OutlinedButton({ done.delete(); clip = null }) { Text("Discard") }
     } else if (granted) {
         Row { listOf("FaceOn", "DownLine").forEach {
-            FilterChip(angle == it, { angle = it }, { Text(it) }, Modifier.padding(end = 8.dp)) } }
+            Chip(angle == it, { angle = it }, { Text(it) }, Modifier.padding(end = 8.dp)) } }
         Text(if (angle == "FaceOn") "Phone faces your chest, about hand height. Keep whole body and club in frame."
             else "Phone behind you, on the line through your hands, pointing at the target.")
-        Box(Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(420.dp).clip(RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
             AndroidView({ c ->
                 val view = PreviewView(c).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE }
                 val future = ProcessCameraProvider.getInstance(c)
@@ -150,23 +152,23 @@ fun videoCapture(fps60: Boolean): VideoCapture<Recorder> =
     var confirm by remember { mutableStateOf<File?>(null) }
     if (recording) { CameraScreen(club, "", { version++ }, { recording = false }); return }
     BackHandler { onClose() }
-    Text("Swing Coach", fontSize = 30.sp)
+    Text("Swing Coach", Modifier.padding(start = 4.dp, top = 12.dp), style = MaterialTheme.typography.headlineLarge)
     Row(Modifier.horizontalScroll(rememberScrollState())) { CLUBS.forEach {
-        FilterChip(club == it, { club = it }, { Text(it) }, Modifier.padding(end = 8.dp)) } }
+        Chip(club == it, { club = it }, { Text(it) }, Modifier.padding(end = 8.dp)) } }
     Big("Record $club swings") { recording = true }
     if (picked.isNotEmpty()) {
         Row { picked.forEach { Player(it, speed, Modifier.weight(1f).height(300.dp)) } }
         Row { listOf(0.125f, 0.25f, 1f).forEach {
-            FilterChip(speed == it, { speed = it }, { Text("${it}×") }, Modifier.padding(end = 8.dp)) } }
+            Chip(speed == it, { speed = it }, { Text("${it}×") }, Modifier.padding(end = 8.dp)) } }
     }
     Text("Tap up to two swings to compare.")
     val files = remember(version) { swingDir(ctx).listFiles().orEmpty().sortedByDescending { it.name } }
     files.groupBy { it.name.split("_").take(3).joinToString("_") }.forEach { (session, clips) ->
         val (d, c, a) = session.split("_")
-        Text("${d.take(4)}-${d.substring(4, 6)}-${d.drop(6)} · $c · ${if (a == "FaceOn") "Face-on" else "Down the line"}", fontSize = 20.sp)
+        Text("${d.take(4)}-${d.substring(4, 6)}-${d.drop(6)} · $c · ${if (a == "FaceOn") "Face-on" else "Down the line"}", style = MaterialTheme.typography.titleMedium)
         clips.forEach { f ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(f in picked, { picked = if (f in picked) picked - f else (picked + f).takeLast(2) },
+                Chip(f in picked, { picked = if (f in picked) picked - f else (picked + f).takeLast(2) },
                     {
                     val p = f.nameWithoutExtension.split("_")
                     Text(p[3].chunked(2).joinToString(":") + (p.getOrNull(5)?.let { " · hole " + it.drop(1) } ?: ""))

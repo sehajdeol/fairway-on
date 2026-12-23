@@ -20,8 +20,16 @@ Keep a copy of the key: if it is lost, the next build can only be installed afte
 2. Copy `app-debug.apk` to the phone (OneDrive, email or USB) and tap it.
 3. When asked, allow that app to install unknown apps, then tap Install.
 
+## Course data
+- About 230 courses from Orangeville and Guelph to Hamilton, the GTA and Durham, and Niagara come with the app
+  (`app/src/main/assets/courses.json`, from OpenStreetMap, © OpenStreetMap contributors, ODbL).
+- Each mapped hole has its par, tee, green centre and a drawing (fairway, green, bunkers, water, tees).
+  Holes with no par in the map data default to par 4; tap "Map this green" to correct par or the green.
+- `tools/coverage-report.csv` lists every course and how complete its data is. Courses with no hole data
+  still appear, and you add greens as you play.
+- To refresh the data, run `tools/update-courses.ps1` on Windows, then raise `COURSE_DATA_VERSION` in `Data.kt`.
+
 ## Notes
 - Location is used only while the app is on screen, so no background location permission is needed.
-- No course data is bundled. Add a course, then map each green as you play (ask the course if unsure it is allowed).
 - To test: GPS against a known distance, data surviving a restart, and battery use over 9 holes
   with OnePlus battery optimization on.

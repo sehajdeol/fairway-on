@@ -25,6 +25,7 @@ android {
 }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     listOf("camera2", "lifecycle", "video", "view").forEach { implementation("androidx.camera:camera-$it:1.4.1") }
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.material3:material3")

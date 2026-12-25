@@ -100,7 +100,7 @@ suspend fun importCourses(ctx: Context, db: Db) = withContext(Dispatchers.IO) {
             dao.add((1..total).map { n ->
                 val h = mapped[n] ?: return@map Hole(id, n)
                 val t = h.getJSONArray("t"); val g = h.getJSONArray("c")
-                Hole(id, n, par = h.getInt("p").takeIf { it in 3..6 } ?: 4,
+                Hole(id, n, par = h.optInt("p", 4).takeIf { it in 3..6 } ?: 4,
                     cLat = g.getInt(0) / 1e5, cLon = g.getInt(1) / 1e5,
                     tLat = t.getInt(0) / 1e5, tLon = t.getInt(1) / 1e5,
                     geo = JSONObject().put("l", h.getJSONArray("l")).put("s", h.getJSONArray("s")).toString())

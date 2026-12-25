@@ -129,11 +129,21 @@ class GolfModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
+/** Pure distance helper, so its yardage conversion can be covered by JVM tests. */
+fun distanceYards(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Int {
+    val dLat = Math.toRadians(lat2 - lat1)
+    val dLon = Math.toRadians(lon2 - lon1)
+    val a = (Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2)).coerceIn(0.0, 1.0)
+    val metres = 2 * 6_371_000.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a))
+    return Math.round(metres * 1.09361).toInt()
+}
+
 fun yards(from: Location?, lat: Double?, lon: Double?): String {
-    if (from == null || lat == null || lon == null) return "–"
-    val out = FloatArray(1)
-    Location.distanceBetween(from.latitude, from.longitude, lat, lon, out)
-    return Math.round(out[0] * 1.09361f).toString()
+    // Never show a precise-looking yardage from a weak or stale fix.
+    if (from == null || !from.good() || lat == null || lon == null) return "–"
+    return distanceYards(from.latitude, from.longitude, lat, lon).toString()
 }
 /** A fix is usable if it is under 15 s old and accurate to within 20 m. */
 fun Location?.good() = this != null && accuracy <= 20f &&
@@ -254,7 +264,7 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.weight(1f)) {
                     Text(c.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Caption("${c.holes} holes · " + when {
-                        c.id in mapped -> "hole maps"
+                        c.id in mapped -> "some hole maps"
                         c.osmKey != null -> "add greens as you play"
                         else -> "your course"
                     })
@@ -337,7 +347,7 @@ class MainActivity : ComponentActivity() {
             override fun onLocationResult(res: LocationResult) { m.fix = res.lastLocation }
         }
         if (granted && !m.saver) gps.requestLocationUpdates(
-            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4000).build(), cb, Looper.getMainLooper())
+            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 6000).setMinUpdateDistanceMeters(3f).build(), cb, Looper.getMainLooper())
         onPauseOrDispose { gps.removeLocationUpdates(cb) }
     }
     BackHandler { m.leave() }
@@ -394,15 +404,19 @@ class MainActivity : ComponentActivity() {
                 if (h.par > 3) Chip(s.fairway, { put(s.copy(fairway = !s.fairway)) }, { Text("Fairway hit") })
             }
             val total = scores.sumOf { it.strokes }
-            val par = scores.sumOf { sc -> holes.find { it.number == sc.hole }?.par ?: 4 }
-            val gir = scores.count { sc -> sc.strokes - sc.putts <= (holes.find { it.number == sc.hole }?.par ?: 4) - 2 }
+            // Holes without known par are excluded from relative-to-par and GIR statistics.
+            val knownParScores = scores.mapNotNull { sc ->
+                holes.find { it.number == sc.hole }?.par?.takeIf { it in 3..6 }?.let { sc to it }
+            }
+            val par = knownParScores.sumOf { it.second }
+            val gir = knownParScores.count { (sc, holePar) -> sc.strokes - sc.putts <= holePar - 2 }
             Glass {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("$total", style = MaterialTheme.typography.headlineLarge)
-                    Text("  ${if (scores.isEmpty()) "" else "%+d".format(total - par)}", Modifier.padding(bottom = 5.dp),
+                    Text("  ${if (knownParScores.isEmpty()) "" else "%+d".format(knownParScores.sumOf { it.first.strokes } - par)}", Modifier.padding(bottom = 5.dp),
                         style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.weight(1f))
-                    Caption("${scores.size} of ${holes.size} holes", Modifier.padding(bottom = 6.dp))
+                    Caption("${scores.size} of ${holes.size} holes" + if (knownParScores.size < scores.size) " · par unknown for ${scores.size - knownParScores.size}" else "", Modifier.padding(bottom = 6.dp))
                 }
                 Caption("${scores.sumOf { it.putts }} putts · $gir greens in regulation · ${scores.sumOf { it.penalties }} penalties")
             }

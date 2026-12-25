@@ -162,7 +162,14 @@ fun videoCapture(fps60: Boolean): VideoCapture<Recorder> =
             Chip(speed == it, { speed = it }, { Text("${it}×") }, Modifier.padding(end = 8.dp)) } }
     }
     Text("Tap up to two swings to compare.")
-    val files = remember(version) { swingDir(ctx).listFiles().orEmpty().sortedByDescending { it.name } }
+    val files = remember(version) { swingDir(ctx).listFiles().orEmpty().filter { it.isFile }.sortedByDescending { it.name } }
+    val storageBytes = remember(version) { files.sumOf { it.length() } }
+    val storageLabel = when {
+        storageBytes >= 1_000_000_000L -> "%.2f GB".format(Locale.US, storageBytes / 1_000_000_000.0)
+        storageBytes >= 1_000_000L -> "%.0f MB".format(Locale.US, storageBytes / 1_000_000.0)
+        else -> "%.0f KB".format(Locale.US, storageBytes / 1_000.0)
+    }
+    Caption("${files.size} saved clips · ${storageLabel} used. Manage clips below; no automatic deletion.")
     files.groupBy { it.name.split("_").take(3).joinToString("_") }.forEach { (session, clips) ->
         val (d, c, a) = session.split("_")
         Text("${d.take(4)}-${d.substring(4, 6)}-${d.drop(6)} · $c · ${if (a == "FaceOn") "Face-on" else "Down the line"}", style = MaterialTheme.typography.titleMedium)

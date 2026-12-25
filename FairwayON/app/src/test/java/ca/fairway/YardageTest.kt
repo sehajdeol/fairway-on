@@ -16,7 +16,8 @@ class YardageTest {
     @Test fun distanceIsSymmetric() {
         assertEquals(
             distanceYards(43.6532, -79.3832, 43.7000, -79.4000),
-            distanceYards(43.7000, -79.4000, 43.6532, -79.3832)
+            distanceYards(43.7000, -79.4000, 43.6532, -79.3832),
+            0.0
         )
     }
 }

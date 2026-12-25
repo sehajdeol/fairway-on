@@ -91,7 +91,8 @@ fun mapColors(theme: String) = when (theme) {
     }
     Canvas(modifier) {
         // Frame: the line of play plus at least 55 m either side, 20 m behind the tee and 30 m past the green.
-        val pts = line + g + Offset.Zero
+        // Include every polygon vertex in the framing so doglegs, bunkers and water don't clip.
+        val pts = line + shapes.flatMap { it.second } + g + Offset.Zero
         val minX = min(pts.minOf { it.x }, -45f) - 10f; val maxX = max(pts.maxOf { it.x }, 45f) + 10f
         val minY = pts.minOf { it.y } - 20f; val maxY = pts.maxOf { it.y } + 30f
         val scale = min(size.width / (maxX - minX), size.height / (maxY - minY))

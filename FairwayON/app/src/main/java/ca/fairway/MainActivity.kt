@@ -404,15 +404,19 @@ class MainActivity : ComponentActivity() {
                 if (h.par > 3) Chip(s.fairway, { put(s.copy(fairway = !s.fairway)) }, { Text("Fairway hit") })
             }
             val total = scores.sumOf { it.strokes }
-            val par = scores.sumOf { sc -> holes.find { it.number == sc.hole }?.par ?: 4 }
-            val gir = scores.count { sc -> sc.strokes - sc.putts <= (holes.find { it.number == sc.hole }?.par ?: 4) - 2 }
+            // Holes without known par are excluded from relative-to-par and GIR statistics.
+            val knownParScores = scores.mapNotNull { sc ->
+                holes.find { it.number == sc.hole }?.par?.takeIf { it in 3..6 }?.let { sc to it }
+            }
+            val par = knownParScores.sumOf { it.second }
+            val gir = knownParScores.count { (sc, holePar) -> sc.strokes - sc.putts <= holePar - 2 }
             Glass {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("$total", style = MaterialTheme.typography.headlineLarge)
-                    Text("  ${if (scores.isEmpty()) "" else "%+d".format(total - par)}", Modifier.padding(bottom = 5.dp),
+                    Text("  ${if (knownParScores.isEmpty()) "" else "%+d".format(knownParScores.sumOf { it.first.strokes } - par)}", Modifier.padding(bottom = 5.dp),
                         style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.weight(1f))
-                    Caption("${scores.size} of ${holes.size} holes", Modifier.padding(bottom = 6.dp))
+                    Caption("${scores.size} of ${holes.size} holes" + if (knownParScores.size < scores.size) " · par unknown for ${scores.size - knownParScores.size}" else "", Modifier.padding(bottom = 6.dp))
                 }
                 Caption("${scores.sumOf { it.putts }} putts · $gir greens in regulation · ${scores.sumOf { it.penalties }} penalties")
             }

@@ -129,11 +129,21 @@ class GolfModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
+/** Pure distance helper, so its yardage conversion can be covered by JVM tests. */
+fun distanceYards(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Int {
+    val dLat = Math.toRadians(lat2 - lat1)
+    val dLon = Math.toRadians(lon2 - lon1)
+    val a = (Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2)).coerceIn(0.0, 1.0)
+    val metres = 2 * 6_371_000.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a))
+    return Math.round(metres * 1.09361).toInt()
+}
+
 fun yards(from: Location?, lat: Double?, lon: Double?): String {
-    if (from == null || lat == null || lon == null) return "–"
-    val out = FloatArray(1)
-    Location.distanceBetween(from.latitude, from.longitude, lat, lon, out)
-    return Math.round(out[0] * 1.09361f).toString()
+    // Never show a precise-looking yardage from a weak or stale fix.
+    if (from == null || !from.good() || lat == null || lon == null) return "–"
+    return distanceYards(from.latitude, from.longitude, lat, lon).toString()
 }
 /** A fix is usable if it is under 15 s old and accurate to within 20 m. */
 fun Location?.good() = this != null && accuracy <= 20f &&
@@ -254,7 +264,7 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.weight(1f)) {
                     Text(c.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Caption("${c.holes} holes · " + when {
-                        c.id in mapped -> "hole maps"
+                        c.id in mapped -> "some hole maps"
                         c.osmKey != null -> "add greens as you play"
                         else -> "your course"
                     })
@@ -337,7 +347,7 @@ class MainActivity : ComponentActivity() {
             override fun onLocationResult(res: LocationResult) { m.fix = res.lastLocation }
         }
         if (granted && !m.saver) gps.requestLocationUpdates(
-            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4000).build(), cb, Looper.getMainLooper())
+            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 6000).setMinUpdateDistanceMeters(3f).build(), cb, Looper.getMainLooper())
         onPauseOrDispose { gps.removeLocationUpdates(cb) }
     }
     BackHandler { m.leave() }

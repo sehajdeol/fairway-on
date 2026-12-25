@@ -74,14 +74,21 @@ fun mapColors(theme: String) = when (theme) {
     val c = remember(theme) { mapColors(theme) }
     val green = if (h.cLat != null && h.cLon != null) local(h, h.cLat, h.cLon) else shape.line.lastOrNull() ?: return
     val you = fix?.let { local(h, it.latitude, it.longitude) }
-    // Turn the drawing so the tee-to-green direction points straight up.
-    val a = atan2(green.x.toDouble(), green.y.toDouble())
-    val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
-    fun turn(p: Offset) = Offset(p.x * ca - p.y * sa, p.x * sa + p.y * ca)
-    val line = shape.line.map(::turn)
-    val shapes = shape.shapes.map { it.first to it.second.map(::turn) }
-    val g = turn(green)
-    val me = you?.let(::turn)
+    // Cache the static course geometry after rotation. Only the player's dot changes as GPS moves.
+    val rotated = remember(shape, green) {
+        val a = atan2(green.x.toDouble(), green.y.toDouble())
+        val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+        fun turn(p: Offset) = Offset(p.x * ca - p.y * sa, p.x * sa + p.y * ca)
+        Triple(shape.line.map(::turn), shape.shapes.map { it.first to it.second.map(::turn) }, turn(green))
+    }
+    val line = rotated.first
+    val shapes = rotated.second
+    val g = rotated.third
+    val me = you?.let { p ->
+        val a = atan2(green.x.toDouble(), green.y.toDouble())
+        val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+        Offset(p.x * ca - p.y * sa, p.x * sa + p.y * ca)
+    }
     Canvas(modifier) {
         // Frame: the line of play plus at least 55 m either side, 20 m behind the tee and 30 m past the green.
         val pts = line + g + Offset.Zero

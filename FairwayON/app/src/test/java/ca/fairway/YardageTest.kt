@@ -10,7 +10,7 @@ class YardageTest {
 
     @Test fun oneDegreeLatitudeIsAboutSixtyNineMiles() {
         val yards = distanceYards(0.0, 0.0, 1.0, 0.0)
-        assertEquals(69 * 1760, yards, 150)
+        assertEquals((69 * 1760).toDouble(), yards.toDouble(), 150.0)
     }
 
     @Test fun distanceIsSymmetric() {
